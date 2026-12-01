@@ -89,6 +89,7 @@ const DEFAULTS = {
    */
   usagePath: '/api/v1/client/usages',
   usageProbeMs: 60000,
+  usagePageSize: 20,
   autoApply: true,
   /**
    * 是否允许匿名（无授权码）向服务端要试用额度。
@@ -1403,7 +1404,7 @@ function createRuntime(ctx, cfg) {
    * 拉一次服务端用量明细。服务端没开这条接口（404/501）就标记 -1 并退回本地采样，
    * 之后不再重复打（除非 force，比如用户手动刷新或重新登录）。
    */
-  async function fetchServerUsage(force = false) {
+  async function fetchServerUsage(force = false, page = 1) {
     if (!isConfigured()) return false
     if (state.usageProbe === -1 && !force) return false
     const token = await readToken()
@@ -1414,15 +1415,29 @@ function createRuntime(ctx, cfg) {
     state.lastUsageProbe = now
     try {
       const separator = String(cfg.usagePath).includes('?') ? '&' : '?'
-      const raw = await requestJson(cfg.usagePath + separator + 'page=1&pageSize=50', {
+      const pageSize = Math.min(50, Math.max(5, Number(cfg.usagePageSize) || 20))
+      const current = Math.max(1, Number(page) || 1)
+      const raw = await requestJson(cfg.usagePath + separator + 'page=' + current + '&pageSize=' + pageSize, {
         timeoutMs: Math.max(1500, Number(cfg.autoRefreshTimeoutMs) || 4000),
       })
       const data = unwrapEnvelope(raw)
       const list = Array.isArray(data) ? data : (data.items ?? data.records ?? data.list ?? data.usages ?? [])
+      const rows = normalizeUsageItems(list)
       state.serverUsage = {
         at: now,
+        page: current,
+        pageSize,
         total: Number(data?.total) || (Array.isArray(list) ? list.length : 0),
-        rows: normalizeUsageItems(list),
+        rows,
+        // 今日消耗只在第一页算一次（其它页不覆盖，避免翻页把汇总改掉）
+        todayUsed: state.serverUsage?.todayUsed,
+      }
+      if (current === 1) {
+        const startOfDay = new Date()
+        startOfDay.setHours(0, 0, 0, 0)
+        state.serverUsage.todayUsed = rows
+          .filter((row) => new Date(row.at).getTime() >= startOfDay.getTime())
+          .reduce((sum, row) => sum + row.delta, 0)
       }
       state.usageProbe = 1
       return true
@@ -1478,15 +1493,22 @@ function createRuntime(ctx, cfg) {
         // 把可选列（模型/tokens/倍率/耗时/流）一并带给面板
         return { ...row, used }
       })
-      const todayUsed = rows
-        .filter((row) => new Date(row.at).getTime() >= startOfToday.getTime())
-        .reduce((sum, row) => sum + row.delta, 0)
+      const todayUsed =
+        typeof state.serverUsage.todayUsed === 'number'
+          ? state.serverUsage.todayUsed
+          : rows.filter((row) => new Date(row.at).getTime() >= startOfToday.getTime()).reduce((sum, row) => sum + row.delta, 0)
       return {
         source: 'server',
         todayUsed,
         since: rows.length ? new Date(rows[rows.length - 1].at).getTime() : 0,
         samples: rows.length,
         total: state.serverUsage.total ?? rows.length,
+        pagination: {
+          page: state.serverUsage.page ?? 1,
+          pageSize: state.serverUsage.pageSize ?? rows.length,
+          total: state.serverUsage.total ?? rows.length,
+          pages: Math.max(1, Math.ceil((state.serverUsage.total ?? rows.length) / Math.max(1, state.serverUsage.pageSize || 20))),
+        },
         events,
       }
     }
@@ -1561,7 +1583,7 @@ function createRuntime(ctx, cfg) {
       now - (state.bootstrapAt || 0) > Math.max(60000, Number(cfg.bootstrapRefreshMs) || 600000)
     const autoTimeout = Math.max(1500, Number(cfg.autoRefreshTimeoutMs) || 4000)
     // 用量明细（可选接口）也顺带探一次；服务端没开就标记 -1，本轮之后不再打
-    if (state.hasToken) await fetchServerUsage()
+    if (state.hasToken) await fetchServerUsage(false, state.serverUsage?.page || 1)
     if (!quotaStale && !bootstrapStale) return
     if (refreshing) return refreshing
     refreshing = (async () => {
@@ -1831,6 +1853,13 @@ function createRuntime(ctx, cfg) {
             error: saveError || result?.error || '',
           },
         })
+        return
+      }
+      if (method === 'POST' && pathname === '/api/usage-page') {
+        const body = await readBody(request)
+        const page = Math.max(1, Number(body?.page) || 1)
+        const ok = await retryTransient(() => fetchServerUsage(true, page))
+        sendJson(response, 200, { ...(await snapshot()), usagePage: { ok, page } })
         return
       }
       if (method === 'POST' && pathname === '/api/recharge') {

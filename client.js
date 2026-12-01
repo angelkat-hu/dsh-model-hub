@@ -95,6 +95,9 @@ window.__ModuleLoader__.load({
       'usage.stream': '流',
       'usage.streamOn': '流',
       'usage.cache': '缓存 ↓',
+      'usage.prev': '上一页',
+      'usage.next': '下一页',
+      'usage.pageInfo': '第 {page} / {pages} 页 · 共 {total} 条',
       'usage.firstToken': '首字',
       'usage.totalTime': '总',
 
@@ -245,6 +248,9 @@ window.__ModuleLoader__.load({
       'usage.stream': 'Stream',
       'usage.streamOn': 'stream',
       'usage.cache': 'cache ↓',
+      'usage.prev': 'Prev',
+      'usage.next': 'Next',
+      'usage.pageInfo': 'Page {page} / {pages} · {total} total',
       'usage.firstToken': 'first',
       'usage.totalTime': 'total',
 
@@ -1280,6 +1286,8 @@ window.__ModuleLoader__.load({
 .dsmh-usage-wide .is-num { text-align: right; }
 .dsmh-usage-tokens { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
 .dsmh-usage-cache { color: var(--dsmh-ink-3); font-size: 10px; font-style: normal; }
+.dsmh-pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+.dsmh-pager-info { color: var(--dsmh-ink-3); font-size: 11px; font-variant-numeric: tabular-nums; }
 .dsmh-usage-wide .is-center { text-align: center; }
 .dsmh-usage-flag {
   padding: 0 5px;
@@ -1890,6 +1898,7 @@ window.__ModuleLoader__.load({
       const usage = props.usage
       const events = Array.isArray(usage?.events) ? usage.events : []
       const fromServer = usage?.source === 'server'
+      const paging = usage?.pagination && usage.pagination.pages > 1 ? usage.pagination : null
       // 服务端明细带模型/tokens/倍率/耗时；本机采样只有时间与差值
       const hasRate = events.some((event) => typeof event?.rate === 'number')
       const hasLatency = events.some((event) => typeof event?.latencyMs === 'number' || typeof event?.firstTokenMs === 'number')
@@ -1990,6 +1999,37 @@ window.__ModuleLoader__.load({
           : fromServer
             ? wideTable
             : compactTable,
+        fromServer && paging && paging.pages > 1
+          ? h(
+              'div',
+              { className: 'dsmh-pager' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dsmh-btn is-sm',
+                  disabled: paging.page <= 1,
+                  onClick: () => props.onUsagePage(paging.page - 1),
+                },
+                '‹ ' + textOf(t, 'usage.prev'),
+              ),
+              h(
+                'span',
+                { className: 'dsmh-pager-info' },
+                fill(textOf(t, 'usage.pageInfo'), { page: paging.page, pages: paging.pages, total: paging.total }),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dsmh-btn is-sm',
+                  disabled: paging.page >= paging.pages,
+                  onClick: () => props.onUsagePage(paging.page + 1),
+                },
+                textOf(t, 'usage.next') + ' ›',
+              ),
+            )
+          : null,
         events.length > 0
           ? h('p', { className: 'dsmh-hint' }, textOf(t, fromServer ? 'usage.hintServer' : 'usage.hint'))
           : null,
@@ -2659,7 +2699,12 @@ window.__ModuleLoader__.load({
           }),
 
           // 使用记录与公告各一张卡，刻意不合并
-          h(UsageCard, { t, usage: data?.usage, unit: data?.quota?.unit }),
+          h(UsageCard, {
+            t,
+            usage: data?.usage,
+            unit: data?.quota?.unit,
+            onUsagePage: (page) => run('usage-page', { page }, 'usage-page'),
+          }),
           h(NoticeCard, { t, notices: data?.notices }),
 
           h(
