@@ -744,8 +744,8 @@ window.__ModuleLoader__.load({
   flex-direction: column;
   gap: 14px;
   width: 100%;
-  max-width: none;
-  margin: 0;
+  max-width: 1180px;
+  margin: 0 auto;
 }
 
 /* ------------------------------------------------------------- 页头 */
