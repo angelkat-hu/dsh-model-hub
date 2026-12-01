@@ -2530,7 +2530,13 @@ window.__ModuleLoader__.load({
       const t = props.t
       const [state, reload, setState] = useHubState(PAGE_POLL_MS)
       const [busy, setBusy] = useState('')
-      const [tab, setTab] = useState('quota')
+      const [tab, setTab] = useState(() => {
+        try {
+          return window?.localStorage?.getItem('dsmh-tab') || 'quota'
+        } catch {
+          return 'quota'
+        }
+      })
       const [actionError, setActionError] = useState('')
       const mounted = useRef(true)
 
@@ -2646,6 +2652,19 @@ window.__ModuleLoader__.load({
         banner = { kind: 'error', text: friendlyError(t, state.error), retry: true }
       }
 
+      /** 切模块：记住上次停留的模块；切到「使用记录」时立刻拉一次最新明细 */
+      const switchTab = (key) => {
+        setTab(key)
+        try {
+          window?.localStorage?.setItem('dsmh-tab', key)
+        } catch {
+          /* 隐私模式下 localStorage 不可用，忽略 */
+        }
+        if (key === 'usage' && data?.usage?.source === 'server') {
+          void run('usage-page', { page: 1 }, 'usage-page')
+        }
+      }
+
       const focusToken = () => {
         try {
           if (typeof document === 'undefined') return
@@ -2742,7 +2761,7 @@ window.__ModuleLoader__.load({
                     'aria-selected': activeTab === item.key ? 'true' : 'false',
                     className: 'dsmh-nav-item' + (activeTab === item.key ? ' is-active' : ''),
                     disabled: locked && item.key !== 'quota' && item.key !== 'account',
-                    onClick: () => setTab(item.key),
+                    onClick: () => switchTab(item.key),
                   },
                   textOf(t, item.label),
                   typeof item.count === 'number' && item.count > 0
