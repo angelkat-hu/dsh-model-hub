@@ -4,6 +4,24 @@
 所有配置（模型通道、密钥、模型清单、默认模型、额度、套餐）都从你的配置服务端下发；
 侧边栏多一个「模型额度」面板，数据全部来自服务端。
 
+## 安装（两种都行）
+
+**A. 在 DSH 里粘链接（推荐）**
+
+1. DSH → 侧栏 **插件** → **添加插件**
+2. 输入：`github:angelkat-hu/dsh-model-hub`
+3. 安装 → **立即启用** → 重启 DSH（Host 改动需要重启才生效）
+4. 侧栏出现「模型额度」图标 → 打开 → 填授权码 → **保存并应用**
+
+**B. 命令行**
+
+```bash
+dsh plugin add github:angelkat-hu/dsh-model-hub
+```
+
+> 装完**不需要**填服务端地址（已内置 `http://124.223.180.54:8790`），
+> 只需要一枚授权码。升级方式：卸载后重新安装（插件管理器会提示）。
+
 ```
 dsh-model-hub/
 ├─ index.js           Host 半边：拉取配置 → 写通道/密钥/默认模型 → 注册 /dsh-model-hub/api/*
@@ -14,11 +32,11 @@ dsh-model-hub/
 └─ package.json       包清单（bundle + dsh.client 声明）
 ```
 
-## 安装
+## 开发时怎么装
 
 ```powershell
-# 在 DSH 的插件管理里安装这个目录（本地目录会以 link 方式装进 profile）
-# 或用工具：plugin_manager → install_bundle → target = 本目录绝对路径
+# 本地目录会以 link 方式装进 profile（改代码刷新页面即可，Host 改动需重启 DSH）
+dsh plugin add file:"E:\path\to\dsh-model-hub"
 ```
 
 装好后面板出现在左侧边栏（图标是一个仪表盘，在「插件」和「日程」之间）。
