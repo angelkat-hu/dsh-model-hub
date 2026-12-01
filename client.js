@@ -84,6 +84,7 @@ window.__ModuleLoader__.load({
       'usage.hint': '按本机采样统计；服务端对账后可能有小幅差异。',
       'usage.hintServer': '数据来自服务端用量明细。',
       'usage.sourceServer': '服务端明细',
+      'nav.all': '全部',
       'nav.quota': '额度',
       'nav.usage': '使用记录',
       'nav.recharge': '充值',
@@ -242,6 +243,7 @@ window.__ModuleLoader__.load({
       'usage.hint': 'Sampled locally; may differ slightly after server reconciliation.',
       'usage.hintServer': 'Sourced from the server usage log.',
       'usage.sourceServer': 'Server log',
+      'nav.all': 'All',
       'nav.quota': 'Balance',
       'nav.usage': 'Usage',
       'nav.recharge': 'Top up',
@@ -2529,7 +2531,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState('')
       const [tab, setTab] = useState(() => {
         try {
-          return window?.localStorage?.getItem('dsmh-tab') || 'quota'
+          return window?.localStorage?.getItem('dsmh-tab') || 'all'
         } catch {
           return 'quota'
         }
@@ -2590,14 +2592,11 @@ window.__ModuleLoader__.load({
       // 拉取失败时进一步分诊：Host 只给类型码（failure），旧 Host 才给原始串，用它兜底分类
       const locked = unconfigured || unlicensed
       const TAB_ITEMS = [
-        { key: 'quota', label: 'nav.quota' },
+        { key: 'all', label: 'nav.all' },
         { key: 'usage', label: 'nav.usage', count: data?.usage?.total },
-        { key: 'recharge', label: 'nav.recharge' },
-        { key: 'account', label: 'nav.account' },
-        { key: 'notice', label: 'nav.notice', count: data?.notices?.length },
       ]
       // 夹具/旧版可能把 tab 种成空值：回退到「额度」，避免整块不渲染
-      const activeTab = TAB_ITEMS.some((item) => item.key === tab) ? tab : 'quota'
+      const activeTab = TAB_ITEMS.some((item) => item.key === tab) ? tab : 'all'
       const failureKind = pending
         ? String(data?.server?.failure || classifyFailure(data?.server?.lastError) || '')
         : ''
@@ -2757,7 +2756,7 @@ window.__ModuleLoader__.load({
                     key: item.key,
                     'aria-selected': activeTab === item.key ? 'true' : 'false',
                     className: 'dsmh-nav-item' + (activeTab === item.key ? ' is-active' : ''),
-                    disabled: locked && item.key !== 'quota' && item.key !== 'account',
+                    disabled: locked && item.key === 'usage',
                     onClick: () => switchTab(item.key),
                   },
                   textOf(t, item.label),
@@ -2795,7 +2794,7 @@ window.__ModuleLoader__.load({
               unit: data?.quota?.unit,
               onRecharge: (rechargeCode) => run('recharge', { rechargeCode }, 'recharge'),
             }),
-          ),          activeTab === 'quota' && h(QuotaCard, {
+          ),          activeTab !== 'usage' && h(QuotaCard, {
             t,
             quota: data?.quota,
             usage: data?.usage,
@@ -2816,9 +2815,9 @@ window.__ModuleLoader__.load({
             unit: data?.quota?.unit,
             onUsagePage: (page) => run('usage-page', { page }, 'usage-page'),
           }),
-          activeTab === 'notice' && h(NoticeCard, { t, notices: data?.notices }),
+          activeTab !== 'usage' && h(NoticeCard, { t, notices: data?.notices }),
 
-          activeTab === 'account' && h(
+          activeTab !== 'usage' && h(
             'div',
             { className: 'dsmh-split' },
             h(AccountCard, { t, account: data?.account }),
@@ -2833,7 +2832,7 @@ window.__ModuleLoader__.load({
           ),
 
           // 充值单独一张卡（授权码在本机，页面不接触它）
-          activeTab === 'recharge' && h(RechargeCard, {
+          activeTab !== 'usage' && h(RechargeCard, {
             t,
             data,
             unit: data?.quota?.unit,
