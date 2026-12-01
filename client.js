@@ -709,6 +709,10 @@ window.__ModuleLoader__.load({
   box-sizing: border-box;
   width: 100%;
   min-height: 100%;
+  max-height: 100%;
+  /* 宿主把主区域给了固定高度：这里自己滚动，否则底部的充值卡会被裁掉 */
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: 26px clamp(16px, 3.2vw, 40px) 52px;
   background-color: var(--dsw-alias-bg-base, #ffffff);
   background-image: radial-gradient(
