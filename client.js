@@ -1978,7 +1978,7 @@ window.__ModuleLoader__.load({
                 : null,
             ),
             h('span', { className: 'is-num dsmh-usage-cost' }, formatQuota(event.delta, unit)),
-            hasRate ? h('span', { className: 'is-num' }, formatRate(event.rate)) : null,
+            hasRate ? h('span', { className: 'is-num' }, formatRate(event.rate) || textOf(t, 'common.dash')) : null,
             hasLatency ? h('span', { className: 'dsmh-usage-latency' }, latencyOf(event)) : null,
             hasStream
               ? h(
