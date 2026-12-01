@@ -721,7 +721,7 @@ window.__ModuleLoader__.load({
     transparent 70%
   );
   color: var(--dsmh-ink);
-  font-family: var(--dsw-font-family, -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif);
+  font-family: inherit;
   font-size: 14px;
   line-height: 1.55;
   overflow-wrap: break-word;
@@ -1481,7 +1481,7 @@ window.__ModuleLoader__.load({
   border: 0;
   background: none;
   color: var(--dsw-alias-label-secondary, #61666b);
-  font-family: var(--dsw-font-family, inherit);
+  font-family: inherit;
   font-size: 12px;
   font-weight: 400;
   line-height: 18px;
@@ -2754,17 +2754,8 @@ window.__ModuleLoader__.load({
               tone: online ? 'ok' : unconfigured ? '' : 'warn',
             }),
             stale ? h(Pill, { text: textOf(t, 'channel.stale'), tone: 'warn' }) : null,
-            h('span', { className: 'dsmh-sep', 'aria-hidden': true }),
-            h('span', null, textOf(t, 'footer.server')),
-            h('span', { className: 'dsmh-mono' }, data?.server?.baseUrl ? String(data.server.baseUrl) : '—'),
-            data?.server?.lastSyncAt
-              ? h('span', null, textOf(t, 'footer.updated') + ' ' + formatTime(data.server.lastSyncAt))
-              : null,
-            data?.quotaAt
-              ? h('span', null, textOf(t, 'footer.quotaAt') + ' ' + formatTime(data.quotaAt))
-              : null,
-            activeModelText ? h('span', null, textOf(t, 'footer.model')) : null,
-            activeModelText ? h('span', { className: 'dsmh-mono' }, activeModelText) : null,
+            data?.previousDefault ? h('span', { className: 'dsmh-sep', 'aria-hidden': true }) : null,
+
             data?.previousDefault
               ? h(
                   'button',
