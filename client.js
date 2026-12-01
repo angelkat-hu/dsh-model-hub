@@ -719,18 +719,14 @@ window.__ModuleLoader__.load({
   --dsmh-track: color-mix(in srgb, var(--dsw-alias-label-primary, #0f1115) 9%, transparent);
   box-sizing: border-box;
   width: 100%;
-  min-height: 100%;
+  min-height: 0;
   max-height: 100%;
   /* 宿主把主区域给了固定高度：这里自己滚动，否则底部的充值卡会被裁掉 */
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 26px clamp(16px, 3.2vw, 40px) 52px;
-  background-color: var(--dsw-alias-bg-base, #ffffff);
-  background-image: radial-gradient(
-    760px 300px at 12% -16%,
-    color-mix(in srgb, var(--dsmh-accent) 9%, transparent),
-    transparent 70%
-  );
+  padding: 26px clamp(16px, 3.2vw, 40px) 28px;
+  background-color: transparent;
+  background-image: none;
   color: var(--dsmh-ink);
   font-family: inherit;
   font-size: 14px;
