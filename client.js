@@ -87,6 +87,15 @@ window.__ModuleLoader__.load({
       'usage.time': '时间',
       'usage.delta': '本次消耗',
       'usage.total': '累计已用',
+      'usage.model': '模型',
+      'usage.tokens': 'Tokens',
+      'usage.cost': '费用',
+      'usage.rate': '倍率',
+      'usage.latency': '耗时',
+      'usage.stream': '流',
+      'usage.streamOn': '流',
+      'usage.firstToken': '首字',
+      'usage.totalTime': '总',
 
       'recharge.title': '充值',
       'recharge.placeholder': '粘贴充值码',
@@ -227,6 +236,15 @@ window.__ModuleLoader__.load({
       'usage.time': 'Time',
       'usage.delta': 'Cost',
       'usage.total': 'Total used',
+      'usage.model': 'Model',
+      'usage.tokens': 'Tokens',
+      'usage.cost': 'Cost',
+      'usage.rate': 'Rate',
+      'usage.latency': 'Latency',
+      'usage.stream': 'Stream',
+      'usage.streamOn': 'stream',
+      'usage.firstToken': 'first',
+      'usage.totalTime': 'total',
 
       'recharge.title': 'Top up',
       'recharge.placeholder': 'Paste a top-up code',
@@ -446,6 +464,38 @@ window.__ModuleLoader__.load({
     /** tooltip 用：钱同样 8 位小数，token 给千分位整数 */
     function formatQuotaExact(value, unit) {
       return isMoneyUnit(unit) ? formatMoney(value, unit) : formatExact(value)
+    }
+
+    /** 耗时：3.04s / 812ms（new-api 日志那一列的风格） */
+    function formatDuration(ms) {
+      if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return null
+      return ms >= 1000 ? (ms / 1000).toFixed(2) + 's' : Math.round(ms) + 'ms'
+    }
+
+    /** 倍率：×1 / ×1.05 / ×0.5（new-api 里的"倍率"列） */
+    function formatRate(rate) {
+      if (typeof rate !== 'number' || !Number.isFinite(rate)) return null
+      const text = rate.toFixed(2).replace(/\.?0+$/, '')
+      return '×' + (text || '0')
+    }
+
+    /** 宽表用的短时间：MM-DD HH:mm:ss（使用记录里很少跨年，省掉年份腾出列宽） */
+    function formatTimeShort(value) {
+      if (!value) return '—'
+      const date = typeof value === 'number' ? new Date(value) : new Date(String(value))
+      if (Number.isNaN(date.getTime())) return String(value)
+      const pad = (n) => String(n).padStart(2, '0')
+      return (
+        pad(date.getMonth() + 1) +
+        '-' +
+        pad(date.getDate()) +
+        ' ' +
+        pad(date.getHours()) +
+        ':' +
+        pad(date.getMinutes()) +
+        ':' +
+        pad(date.getSeconds())
+      )
     }
 
     /**
@@ -1192,6 +1242,51 @@ window.__ModuleLoader__.load({
 .dsmh-usage-delta { color: var(--dsmh-warn); font-weight: 600; text-align: right; }
 .dsmh-usage-total { color: var(--dsmh-ink-2); text-align: right; min-width: 68px; }
 
+/* 服务端明细：仿 new-api 日志表（时间 / 模型 / Tokens / 费用 / 倍率 / 耗时 / 流） */
+.dsmh-usage-wide {
+  display: flex;
+  flex-direction: column;
+  overflow-x: auto;
+}
+.dsmh-usage-wide .dsmh-usage-row {
+  display: grid;
+  grid-template-columns: 104px minmax(120px, 1.5fr) 96px 100px 52px 116px 34px;
+  gap: 10px;
+  align-items: baseline;
+  padding: 7px 0;
+  border-top: 1px solid var(--dsmh-hairline);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dsmh-usage-wide .dsmh-usage-row:first-child { border-top: 0; }
+.dsmh-usage-wide .dsmh-usage-row.is-head {
+  padding: 0 0 6px;
+  border-top: 0;
+  border-bottom: 1px solid var(--dsmh-hairline);
+  color: var(--dsmh-ink-3);
+  font-size: 10.5px;
+}
+.dsmh-usage-wide .dsmh-usage-time { color: var(--dsmh-ink-2); }
+.dsmh-usage-model-cell {
+  color: var(--dsmh-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dsmh-usage-cost { color: var(--dsmh-ink); font-weight: 600; }
+.dsmh-usage-latency { color: var(--dsmh-ink-2); font-size: 10.5px; }
+.dsmh-usage-wide .is-num { text-align: right; }
+.dsmh-usage-wide .is-center { text-align: center; }
+.dsmh-usage-flag {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsmh-accent) 14%, transparent);
+  color: var(--dsmh-accent);
+  font-size: 10px;
+  font-style: normal;
+  line-height: 16px;
+}
+
 /* ------------------------------------------------------------- 充值记录 */
 .dsmh-recharge { display: flex; flex-direction: column; }
 .dsmh-recharge-section {
@@ -1791,58 +1886,99 @@ window.__ModuleLoader__.load({
       const usage = props.usage
       const events = Array.isArray(usage?.events) ? usage.events : []
       const fromServer = usage?.source === 'server'
-      // 服务端明细有模型名/token 数，挂在时间后面；本机采样没有这些字段
-      const detailOf = (event) => {
-        const parts = []
-        if (event?.model) parts.push(String(event.model))
-        if (typeof event?.tokens === 'number') parts.push(formatExact(event.tokens) + ' tokens')
-        return parts.join(' · ')
+      // 服务端明细带模型/tokens/倍率/耗时；本机采样只有时间与差值
+      const hasRate = events.some((event) => typeof event?.rate === 'number')
+      const hasLatency = events.some((event) => typeof event?.latencyMs === 'number' || typeof event?.firstTokenMs === 'number')
+      const hasStream = events.some((event) => typeof event?.stream === 'boolean')
+      const tokensOf = (event) => {
+        const prompt = typeof event?.promptTokens === 'number' ? event.promptTokens : undefined
+        const completion = typeof event?.completionTokens === 'number' ? event.completionTokens : undefined
+        if (prompt !== undefined || completion !== undefined) {
+          return formatExact(prompt ?? 0) + ' / ' + formatExact(completion ?? 0)
+        }
+        return typeof event?.tokens === 'number' ? formatExact(event.tokens) : textOf(t, 'common.dash')
       }
+      const latencyOf = (event) => {
+        const parts = []
+        if (typeof event?.firstTokenMs === 'number') parts.push(textOf(t, 'usage.firstToken') + ' ' + formatDuration(event.firstTokenMs))
+        if (typeof event?.latencyMs === 'number') parts.push(textOf(t, 'usage.totalTime') + ' ' + formatDuration(event.latencyMs))
+        return parts.length > 0 ? parts.join(' · ') : textOf(t, 'common.dash')
+      }
+
+      const wideTable = h(
+        'div',
+        { className: 'dsmh-usage-wide' },
+        h(
+          'div',
+          { className: 'dsmh-usage-row is-head' },
+          h('span', null, textOf(t, 'usage.time')),
+          h('span', null, textOf(t, 'usage.model')),
+          h('span', { className: 'is-num' }, textOf(t, 'usage.tokens')),
+          h('span', { className: 'is-num' }, textOf(t, 'usage.cost')),
+          hasRate ? h('span', { className: 'is-num' }, textOf(t, 'usage.rate')) : null,
+          hasLatency ? h('span', null, textOf(t, 'usage.latency')) : null,
+          hasStream ? h('span', { className: 'is-center' }, textOf(t, 'usage.stream')) : null,
+        ),
+        ...events.map((event) =>
+          h(
+            'div',
+            { className: 'dsmh-usage-row', key: String(event.at) },
+            h('span', { className: 'dsmh-usage-time' }, formatTimeShort(event.at)),
+            h('span', { className: 'dsmh-usage-model-cell', title: event?.model || '' }, event?.model || textOf(t, 'common.dash')),
+            h('span', { className: 'is-num' }, tokensOf(event)),
+            h('span', { className: 'is-num dsmh-usage-cost' }, formatQuota(event.delta, unit)),
+            hasRate ? h('span', { className: 'is-num' }, formatRate(event.rate)) : null,
+            hasLatency ? h('span', { className: 'dsmh-usage-latency' }, latencyOf(event)) : null,
+            hasStream
+              ? h(
+                  'span',
+                  { className: 'is-center' },
+                  event?.stream === true
+                    ? h('em', { className: 'dsmh-usage-flag' }, textOf(t, 'usage.streamOn'))
+                    : textOf(t, 'common.dash'),
+                )
+              : null,
+          ),
+        ),
+      )
+
+      const compactTable = h(
+        'div',
+        { className: 'dsmh-usage' },
+        h(
+          'div',
+          { className: 'dsmh-usage-head' },
+          h('span', null, textOf(t, 'usage.time')),
+          h('span', { className: 'dsmh-usage-delta' }, textOf(t, 'usage.delta')),
+          h('span', { className: 'dsmh-usage-total' }, textOf(t, 'usage.total')),
+        ),
+        ...events.map((event) =>
+          h(
+            'div',
+            { className: 'dsmh-usage-row', key: String(event.at) },
+            h('span', { className: 'dsmh-usage-time' }, formatTime(event.at)),
+            h('span', { className: 'dsmh-usage-delta' }, '−' + formatQuota(event.delta, unit)),
+            h(
+              'span',
+              { className: 'dsmh-usage-total' },
+              typeof event?.used === 'number' ? formatQuota(event.used, unit) : textOf(t, 'common.dash'),
+            ),
+          ),
+        ),
+      )
 
       return h(
         Card,
         {
           title: textOf(t, 'usage.title'),
           titleId: 'dsmh-usage',
-          extra: fromServer
-            ? h(Pill, { text: textOf(t, 'usage.sourceServer'), tone: 'ok' })
-            : null,
+          extra: fromServer ? h(Pill, { text: textOf(t, 'usage.sourceServer'), tone: 'ok' }) : null,
         },
         events.length === 0
           ? h(Empty, { icon: 'clock', title: textOf(t, 'usage.empty'), hint: textOf(t, 'usage.emptyHint') })
-          : h(
-              'div',
-              { className: 'dsmh-usage' },
-              h(
-                'div',
-                { className: 'dsmh-usage-head' },
-                h('span', null, textOf(t, 'usage.time')),
-                h('span', { className: 'dsmh-usage-delta' }, textOf(t, 'usage.delta')),
-                h('span', { className: 'dsmh-usage-total' }, textOf(t, 'usage.total')),
-              ),
-              ...events.map((event) =>
-                h(
-                  'div',
-                  {
-                    className: 'dsmh-usage-row',
-                    key: String(event.at),
-                    title: detailOf(event) || undefined,
-                  },
-                  h(
-                    'span',
-                    { className: 'dsmh-usage-time' },
-                    formatTime(event.at),
-                    event?.model ? h('em', { className: 'dsmh-usage-model' }, ' ' + String(event.model)) : null,
-                  ),
-                  h('span', { className: 'dsmh-usage-delta' }, '−' + formatQuota(event.delta, unit)),
-                  h(
-                    'span',
-                    { className: 'dsmh-usage-total' },
-                    typeof event?.used === 'number' ? formatQuota(event.used, unit) : textOf(t, 'common.dash'),
-                  ),
-                ),
-              ),
-            ),
+          : fromServer
+            ? wideTable
+            : compactTable,
         events.length > 0
           ? h('p', { className: 'dsmh-hint' }, textOf(t, fromServer ? 'usage.hintServer' : 'usage.hint'))
           : null,

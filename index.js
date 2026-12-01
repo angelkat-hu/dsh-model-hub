@@ -1357,10 +1357,23 @@ function createRuntime(ctx, cfg) {
           item.costYuan ?? item.amountYuan ?? item.amount ?? item.cost ?? item.used ?? item.delta ?? item.quotaCost,
         )
         if (!at || delta === undefined) return null
-        const tokens = positiveNumber(item.tokens ?? item.totalTokens ?? item.total_tokens)
+        const promptTokens = positiveNumber(item.promptTokens ?? item.prompt_tokens ?? item.inputTokens ?? item.input_tokens)
+        const completionTokens = positiveNumber(
+          item.completionTokens ?? item.completion_tokens ?? item.outputTokens ?? item.output_tokens,
+        )
+        const tokens =
+          positiveNumber(item.tokens ?? item.totalTokens ?? item.total_tokens) ??
+          (promptTokens !== undefined || completionTokens !== undefined
+            ? (promptTokens ?? 0) + (completionTokens ?? 0)
+            : undefined)
         const modelValue = item.model ?? item.modelId ?? item.model_id ?? item.providerModel
         const model = typeof modelValue === 'string' && modelValue.trim() ? modelValue.trim() : undefined
-        return { at, delta, model, tokens }
+        // 下面几列是"有就显示"的（抄 new-api 日志表：模型 / Tokens / 费用 / 倍率 / 耗时 / 流）
+        const stream = typeof item.stream === 'boolean' ? item.stream : undefined
+        const rate = positiveNumber(item.rate ?? item.multiplier ?? item.ratio ?? item.priceRate)
+        const latencyMs = positiveNumber(item.latencyMs ?? item.latency_ms ?? item.durationMs ?? item.elapsedMs)
+        const firstTokenMs = positiveNumber(item.firstTokenMs ?? item.first_token_ms ?? item.ttftMs ?? item.ttfbMs)
+        return { at, delta, model, tokens, promptTokens, completionTokens, stream, rate, latencyMs, firstTokenMs }
       })
       .filter(Boolean)
       .slice(0, 50)
@@ -1442,7 +1455,8 @@ function createRuntime(ctx, cfg) {
       const events = rows.slice(0, 20).map((row) => {
         const used = running
         if (typeof running === 'number') running = Math.max(0, running - row.delta)
-        return { at: row.at, delta: row.delta, used, model: row.model, tokens: row.tokens }
+        // 把可选列（模型/tokens/倍率/耗时/流）一并带给面板
+        return { ...row, used }
       })
       const todayUsed = rows
         .filter((row) => new Date(row.at).getTime() >= startOfToday.getTime())
