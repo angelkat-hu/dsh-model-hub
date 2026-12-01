@@ -89,7 +89,7 @@ const DEFAULTS = {
    */
   usagePath: '/api/v1/client/usages',
   usageProbeMs: 60000,
-  usagePageSize: 20,
+  usagePageSize: 10,
   autoApply: true,
   /**
    * 是否允许匿名（无授权码）向服务端要试用额度。
@@ -1415,7 +1415,7 @@ function createRuntime(ctx, cfg) {
     state.lastUsageProbe = now
     try {
       const separator = String(cfg.usagePath).includes('?') ? '&' : '?'
-      const pageSize = Math.min(50, Math.max(5, Number(cfg.usagePageSize) || 20))
+      const pageSize = Math.min(50, Math.max(5, Number(cfg.usagePageSize) || 10))
       const current = Math.max(1, Number(page) || 1)
       const raw = await requestJson(cfg.usagePath + separator + 'page=' + current + '&pageSize=' + pageSize, {
         timeoutMs: Math.max(1500, Number(cfg.autoRefreshTimeoutMs) || 4000),
