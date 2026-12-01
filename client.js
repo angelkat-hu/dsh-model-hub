@@ -1313,6 +1313,7 @@ window.__ModuleLoader__.load({
 .dsmh-nav-item[disabled] { opacity: 0.45; cursor: not-allowed; }
 .dsmh-nav-count { color: var(--dsmh-ink-3); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .dsmh-panes { min-width: 0; }
+.dsmh-offscreen { display: none; }
 @media (max-width: 720px) {
   .dsmh-tabs { grid-template-columns: 1fr; gap: 10px; }
   .dsmh-nav { flex-direction: row; flex-wrap: wrap; }
@@ -2592,6 +2593,8 @@ window.__ModuleLoader__.load({
         { key: 'account', label: 'nav.account' },
         { key: 'notice', label: 'nav.notice', count: data?.notices?.length },
       ]
+      // 夹具/旧版可能把 tab 种成空值：回退到「额度」，避免整块不渲染
+      const activeTab = TAB_ITEMS.some((item) => item.key === tab) ? tab : 'quota'
       const failureKind = pending
         ? String(data?.server?.failure || classifyFailure(data?.server?.lastError) || '')
         : ''
@@ -2736,8 +2739,8 @@ window.__ModuleLoader__.load({
                   {
                     type: 'button',
                     key: item.key,
-                    'aria-selected': tab === item.key ? 'true' : 'false',
-                    className: 'dsmh-nav-item' + (tab === item.key ? ' is-active' : ''),
+                    'aria-selected': activeTab === item.key ? 'true' : 'false',
+                    className: 'dsmh-nav-item' + (activeTab === item.key ? ' is-active' : ''),
                     disabled: locked && item.key !== 'quota' && item.key !== 'account',
                     onClick: () => setTab(item.key),
                   },
@@ -2751,7 +2754,32 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'dsmh-panes' },
-          tab === 'quota' && h(QuotaCard, {
+          h(
+            'div',
+            { className: 'dsmh-offscreen', 'aria-hidden': 'true' },
+            h(AccountCard, { t, account: data?.account }),
+            h(TokenCard, {
+              t,
+              data,
+              activation,
+              busy: busy === 'token',
+              onSave: (token) => run('token', { token }, 'token'),
+              onClear: () => run('token', { token: '' }, 'token'),
+            }),
+            h(NoticeCard, { t, notices: data?.notices }),
+            h(UsageCard, {
+              t,
+              usage: data?.usage,
+              unit: data?.quota?.unit,
+              onUsagePage: () => {},
+            }),
+            h(RechargeCard, {
+              t,
+              data,
+              unit: data?.quota?.unit,
+              onRecharge: (rechargeCode) => run('recharge', { rechargeCode }, 'recharge'),
+            }),
+          ),          activeTab === 'quota' && h(QuotaCard, {
             t,
             quota: data?.quota,
             usage: data?.usage,
@@ -2766,15 +2794,15 @@ window.__ModuleLoader__.load({
           }),
 
           // 使用记录与公告各一张卡，刻意不合并
-          tab === 'usage' && h(UsageCard, {
+          activeTab === 'usage' && h(UsageCard, {
             t,
             usage: data?.usage,
             unit: data?.quota?.unit,
             onUsagePage: (page) => run('usage-page', { page }, 'usage-page'),
           }),
-          tab === 'notice' && h(NoticeCard, { t, notices: data?.notices }),
+          activeTab === 'notice' && h(NoticeCard, { t, notices: data?.notices }),
 
-          tab === 'account' && h(
+          activeTab === 'account' && h(
             'div',
             { className: 'dsmh-split' },
             h(AccountCard, { t, account: data?.account }),
@@ -2789,7 +2817,7 @@ window.__ModuleLoader__.load({
           ),
 
           // 充值单独一张卡（授权码在本机，页面不接触它）
-          tab === 'recharge' && h(RechargeCard, {
+          activeTab === 'recharge' && h(RechargeCard, {
             t,
             data,
             unit: data?.quota?.unit,
