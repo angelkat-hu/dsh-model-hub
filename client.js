@@ -94,6 +94,7 @@ window.__ModuleLoader__.load({
       'usage.latency': '耗时',
       'usage.stream': '流',
       'usage.streamOn': '流',
+      'usage.cache': '缓存 ↓',
       'usage.firstToken': '首字',
       'usage.totalTime': '总',
 
@@ -243,6 +244,7 @@ window.__ModuleLoader__.load({
       'usage.latency': 'Latency',
       'usage.stream': 'Stream',
       'usage.streamOn': 'stream',
+      'usage.cache': 'cache ↓',
       'usage.firstToken': 'first',
       'usage.totalTime': 'total',
 
@@ -1276,6 +1278,8 @@ window.__ModuleLoader__.load({
 .dsmh-usage-cost { color: var(--dsmh-ink); font-weight: 600; }
 .dsmh-usage-latency { color: var(--dsmh-ink-2); font-size: 10.5px; }
 .dsmh-usage-wide .is-num { text-align: right; }
+.dsmh-usage-tokens { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.dsmh-usage-cache { color: var(--dsmh-ink-3); font-size: 10px; font-style: normal; }
 .dsmh-usage-wide .is-center { text-align: center; }
 .dsmh-usage-flag {
   padding: 0 5px;
@@ -1922,10 +1926,17 @@ window.__ModuleLoader__.load({
         ...events.map((event) =>
           h(
             'div',
-            { className: 'dsmh-usage-row', key: String(event.at) },
+            { className: 'dsmh-usage-row', key: String(event.at), title: event?.detail || undefined },
             h('span', { className: 'dsmh-usage-time' }, formatTimeShort(event.at)),
             h('span', { className: 'dsmh-usage-model-cell', title: event?.model || '' }, event?.model || textOf(t, 'common.dash')),
-            h('span', { className: 'is-num' }, tokensOf(event)),
+            h(
+              'span',
+              { className: 'is-num dsmh-usage-tokens' },
+              h('span', null, tokensOf(event)),
+              typeof event?.cachedTokens === 'number' && event.cachedTokens > 0
+                ? h('em', { className: 'dsmh-usage-cache' }, textOf(t, 'usage.cache') + ' ' + formatExact(event.cachedTokens))
+                : null,
+            ),
             h('span', { className: 'is-num dsmh-usage-cost' }, formatQuota(event.delta, unit)),
             hasRate ? h('span', { className: 'is-num' }, formatRate(event.rate)) : null,
             hasLatency ? h('span', { className: 'dsmh-usage-latency' }, latencyOf(event)) : null,
@@ -1955,7 +1966,7 @@ window.__ModuleLoader__.load({
         ...events.map((event) =>
           h(
             'div',
-            { className: 'dsmh-usage-row', key: String(event.at) },
+            { className: 'dsmh-usage-row', key: String(event.at), title: event?.detail || undefined },
             h('span', { className: 'dsmh-usage-time' }, formatTime(event.at)),
             h('span', { className: 'dsmh-usage-delta' }, '−' + formatQuota(event.delta, unit)),
             h(

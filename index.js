@@ -1369,11 +1369,31 @@ function createRuntime(ctx, cfg) {
         const modelValue = item.model ?? item.modelId ?? item.model_id ?? item.providerModel
         const model = typeof modelValue === 'string' && modelValue.trim() ? modelValue.trim() : undefined
         // 下面几列是"有就显示"的（抄 new-api 日志表：模型 / Tokens / 费用 / 倍率 / 耗时 / 流）
+        // 缓存命中（new-api 的「缓存 ↓ 15,488」）：DeepSeek 这类上游只报命中数
+        const cachedTokens = positiveNumber(
+          item.cachedTokens ?? item.cached_tokens ?? item.cacheTokens ?? item.cacheReadTokens ?? item.promptCacheHitTokens,
+        )
+        // 详情/计价公式（new-api 的「标准 · ¥1.05 / ¥4.2 / M」），纯文本
+        const detailValue = item.detail ?? item.priceNote ?? item.priceDetail ?? item.billing
+        const detail = typeof detailValue === 'string' && detailValue.trim() ? detailValue.trim() : undefined
         const stream = typeof item.stream === 'boolean' ? item.stream : undefined
         const rate = positiveNumber(item.rate ?? item.multiplier ?? item.ratio ?? item.priceRate)
         const latencyMs = positiveNumber(item.latencyMs ?? item.latency_ms ?? item.durationMs ?? item.elapsedMs)
         const firstTokenMs = positiveNumber(item.firstTokenMs ?? item.first_token_ms ?? item.ttftMs ?? item.ttfbMs)
-        return { at, delta, model, tokens, promptTokens, completionTokens, stream, rate, latencyMs, firstTokenMs }
+        return {
+          at,
+          delta,
+          model,
+          tokens,
+          promptTokens,
+          completionTokens,
+          cachedTokens,
+          detail,
+          stream,
+          rate,
+          latencyMs,
+          firstTokenMs,
+        }
       })
       .filter(Boolean)
       .slice(0, 50)
