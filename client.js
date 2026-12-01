@@ -84,6 +84,11 @@ window.__ModuleLoader__.load({
       'usage.hint': '按本机采样统计；服务端对账后可能有小幅差异。',
       'usage.hintServer': '数据来自服务端用量明细。',
       'usage.sourceServer': '服务端明细',
+      'nav.quota': '额度',
+      'nav.usage': '使用记录',
+      'nav.recharge': '充值',
+      'nav.account': '账号',
+      'nav.notice': '公告',
       'usage.time': '时间',
       'usage.delta': '本次消耗',
       'usage.total': '累计已用',
@@ -237,6 +242,11 @@ window.__ModuleLoader__.load({
       'usage.hint': 'Sampled locally; may differ slightly after server reconciliation.',
       'usage.hintServer': 'Sourced from the server usage log.',
       'usage.sourceServer': 'Server log',
+      'nav.quota': 'Balance',
+      'nav.usage': 'Usage',
+      'nav.recharge': 'Top up',
+      'nav.account': 'Account',
+      'nav.notice': 'Notices',
       'usage.time': 'Time',
       'usage.delta': 'Cost',
       'usage.total': 'Total used',
@@ -1290,6 +1300,23 @@ window.__ModuleLoader__.load({
 .dsmh-usage-wide .is-num { text-align: right; }
 .dsmh-usage-tokens { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
 .dsmh-usage-cache { color: var(--dsmh-ink-3); font-size: 10px; font-style: normal; }
+.dsmh-tabs { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 16px; align-items: start; }
+.dsmh-nav { display: flex; flex-direction: column; gap: 2px; }
+.dsmh-nav-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 8px 10px; border: 0; border-radius: 8px;
+  background: none; color: var(--dsmh-ink-2);
+  font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
+}
+.dsmh-nav-item:hover { background: color-mix(in srgb, var(--dsmh-ink) 5%, transparent); color: var(--dsmh-ink); }
+.dsmh-nav-item.is-active { background: color-mix(in srgb, var(--dsmh-ink) 8%, transparent); color: var(--dsmh-ink); font-weight: 600; }
+.dsmh-nav-item[disabled] { opacity: 0.45; cursor: not-allowed; }
+.dsmh-nav-count { color: var(--dsmh-ink-3); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.dsmh-panes { min-width: 0; }
+@media (max-width: 720px) {
+  .dsmh-tabs { grid-template-columns: 1fr; gap: 10px; }
+  .dsmh-nav { flex-direction: row; flex-wrap: wrap; }
+}
 .dsmh-pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; }
 .dsmh-pager-info { color: var(--dsmh-ink-3); font-size: 11px; font-variant-numeric: tabular-nums; }
 .dsmh-usage-wide .is-center { text-align: center; }
@@ -2502,6 +2529,7 @@ window.__ModuleLoader__.load({
       const t = props.t
       const [state, reload, setState] = useHubState(PAGE_POLL_MS)
       const [busy, setBusy] = useState('')
+      const [tab, setTab] = useState('quota')
       const [actionError, setActionError] = useState('')
       const mounted = useRef(true)
 
@@ -2556,6 +2584,14 @@ window.__ModuleLoader__.load({
       const stale = activation === 'stale'
       const online = activation === 'active'
       // 拉取失败时进一步分诊：Host 只给类型码（failure），旧 Host 才给原始串，用它兜底分类
+      const locked = unconfigured || unlicensed
+      const TAB_ITEMS = [
+        { key: 'quota', label: 'nav.quota' },
+        { key: 'usage', label: 'nav.usage', count: data?.usage?.total },
+        { key: 'recharge', label: 'nav.recharge' },
+        { key: 'account', label: 'nav.account' },
+        { key: 'notice', label: 'nav.notice', count: data?.notices?.length },
+      ]
       const failureKind = pending
         ? String(data?.server?.failure || classifyFailure(data?.server?.lastError) || '')
         : ''
@@ -2688,7 +2724,34 @@ window.__ModuleLoader__.load({
               )
             : null,
 
-          h(QuotaCard, {
+          h(
+            'div',
+            { className: 'dsmh-tabs' },
+            h(
+              'nav',
+              { className: 'dsmh-nav', role: 'tablist' },
+              ...TAB_ITEMS.map((item) =>
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    key: item.key,
+                    'aria-selected': tab === item.key ? 'true' : 'false',
+                    className: 'dsmh-nav-item' + (tab === item.key ? ' is-active' : ''),
+                    disabled: locked && item.key !== 'quota' && item.key !== 'account',
+                    onClick: () => setTab(item.key),
+                  },
+                  textOf(t, item.label),
+                  typeof item.count === 'number' && item.count > 0
+                    ? h('span', { className: 'dsmh-nav-count' }, String(item.count))
+                    : null,
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'dsmh-panes' },
+          tab === 'quota' && h(QuotaCard, {
             t,
             quota: data?.quota,
             usage: data?.usage,
@@ -2703,15 +2766,15 @@ window.__ModuleLoader__.load({
           }),
 
           // 使用记录与公告各一张卡，刻意不合并
-          h(UsageCard, {
+          tab === 'usage' && h(UsageCard, {
             t,
             usage: data?.usage,
             unit: data?.quota?.unit,
             onUsagePage: (page) => run('usage-page', { page }, 'usage-page'),
           }),
-          h(NoticeCard, { t, notices: data?.notices }),
+          tab === 'notice' && h(NoticeCard, { t, notices: data?.notices }),
 
-          h(
+          tab === 'account' && h(
             'div',
             { className: 'dsmh-split' },
             h(AccountCard, { t, account: data?.account }),
@@ -2726,12 +2789,14 @@ window.__ModuleLoader__.load({
           ),
 
           // 充值单独一张卡（授权码在本机，页面不接触它）
-          h(RechargeCard, {
+          tab === 'recharge' && h(RechargeCard, {
             t,
             data,
             unit: data?.quota?.unit,
             onRecharge: (rechargeCode) => run('recharge', { rechargeCode }, 'recharge'),
           }),
+
+          )),
 
           appliedError && !banner
             ? h(
