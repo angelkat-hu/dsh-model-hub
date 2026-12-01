@@ -700,6 +700,7 @@ window.__ModuleLoader__.load({
 
     const CSS = String.raw`
 .dsmh-page {
+  font-size: 1em;
   /* 强调色：宿主亮/暗主题里都是 DeepSeek 蓝，额度图形用它。 */
   --dsmh-accent: var(--dsw-alias-link, #4176e6);
   --dsmh-tone: var(--dsmh-accent);
@@ -743,8 +744,8 @@ window.__ModuleLoader__.load({
   flex-direction: column;
   gap: 14px;
   width: 100%;
-  max-width: 900px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
 }
 
 /* ------------------------------------------------------------- 页头 */
