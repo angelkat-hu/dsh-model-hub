@@ -1,0 +1,32 @@
+# dsh-model-hub 装载补丁
+#
+# 只插入一行：Host 半边负责拉取服务端配置、写入模型通道、注册额度接口；
+# Client 半边负责侧边栏图标与额度面板页。
+#
+# 对齐白名单：serverBaseUrl / apiKeyRef / tokenRef / providerId 都可以按部署改。
+- insert:
+    - id: model-hub
+      name: dsh-model-hub
+      config:
+        # 配置服务端地址（正式环境：124.223.180.54:8790）。
+        # 换部署只改这一行；留空 = 未绑定：插件不联网、不写配置、不显示额度，面板停在「待激活」。
+        serverBaseUrl: http://124.223.180.54:8790
+        # 启动后自动把服务端下发的通道/密钥/默认模型写进本机 DSH
+        autoApply: true
+        # 是否允许匿名（没有授权码）向服务端要试用额度。
+        # false = 没有授权码就一个请求都不发（不会在后端创建试用账号），面板显示「未启用试用」。
+        allowTrial: false
+        # 默认模型怎么定：auto = 用户当前模型还能用就不动；always = 服务端说了算；false = 不碰。
+        # 无论哪种，切换前都要求服务端通道 /models 探得通，免得把默认模型指到死地址。
+        switchDefaultModel: auto
+        # 写入 llm-pi-ai 的通道名，同时作为 provider 路由名
+        providerId: modelhub
+        # 下发的 API Key 落到 credentials 服务里的引用名
+        apiKeyRef: DSH_MODEL_HUB_API_KEY
+        # 用户授权码（卡密/登录令牌）在 credentials 服务里的引用名
+        tokenRef: DSH_MODEL_HUB_TOKEN
+        # 面板与自动配置接口挂在本机 Web GUI 的哪个前缀下
+        routePrefix: /dsh-model-hub
+        # 启动时服务端可能还没起来：重试次数与间隔（6 × 5s）
+        startupRetries: 6
+        startupRetryDelayMs: 5000

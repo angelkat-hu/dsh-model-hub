@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Model Hub Quota",
+    "description": "Pulls model routes, API keys and the default model from your server so a fresh install can chat immediately, plus a sidebar quota panel."
+  }
+}

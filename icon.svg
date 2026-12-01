@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Model Hub">
+  <defs>
+    <linearGradient id="mh-arc" x1="8" y1="44" x2="56" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#22c55e"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="#0f172a"/>
+  <path d="M14 44a18 18 0 0 1 36 0" fill="none" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
+  <path d="M14 44a18 18 0 0 1 26.5-15.9" fill="none" stroke="url(#mh-arc)" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="32" cy="44" r="5" fill="#e2e8f0"/>
+  <path d="M32 44l9.5-9" stroke="#e2e8f0" stroke-width="3.4" stroke-linecap="round"/>
+  <circle cx="46" cy="18" r="5.5" fill="#22c55e"/>
+</svg>
