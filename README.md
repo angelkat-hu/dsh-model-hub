@@ -231,3 +231,20 @@ $env:ONLY='dark';  node dev/preview.mjs  # dev/preview-dark.html
 - 需要 profile 里挂载 `@deepseek-ai/dsh-llm-pi-ai`（默认组合自带）与 `configEditor`；缺任何一个只会在面板上提示，不会崩。
 - 服务端的 `/v1/chat/completions` 必须支持 SSE 流式，否则对话会失败（插件只负责把通道配对，不代理请求）。
 - 面板里的额度单位由服务端给（`tokens` / `次` / `积分`），插件只做展示。
+
+## 国内下载站（免 GitHub）
+
+小白用户不必翻墙装 GitHub，直接粘这个链接：
+
+`
+http://124.223.180.54:18790/releases/dsh-model-hub-latest.tar.gz
+`
+
+或 Git 方式：
+
+`
+git+http://124.223.180.54:18790/dsh-model-hub.git#main
+`
+
+下载首页（含说明）：<http://124.223.180.54:18790/>
+发布新版本：pwsh dev/deploy.ps1 -Target root@124.223.180.54（见仓库 dev/deploy.ps1）
